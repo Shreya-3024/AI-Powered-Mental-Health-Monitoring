@@ -1,0 +1,78 @@
+version: '3.8'
+
+services:
+  mysql:
+    image: mysql:8.0
+    container_name: mindwell_mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-mindwell_root_2024}
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-mindwell_db}
+      MYSQL_USER: ${MYSQL_USER:-mindwell_user}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-mindwell_pass_2024}
+    ports:
+      - "3306:3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
+      - ./scripts/init.sql:/docker-entrypoint-initdb.d/init.sql
+    networks:
+      - mindwell_network
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
+      timeout: 20s
+      retries: 10
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: mindwell_backend
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      PORT: 5000
+      DB_HOST: mysql
+      DB_PORT: 3306
+      DB_NAME: ${MYSQL_DATABASE:-mindwell_db}
+      DB_USER: ${MYSQL_USER:-mindwell_user}
+      DB_PASSWORD: ${MYSQL_PASSWORD:-mindwell_pass_2024}
+      JWT_SECRET: ${JWT_SECRET:-mindwell_jwt_super_secret_2024}
+      JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET:-mindwell_refresh_secret_2024}
+      JWT_EXPIRE: 24h
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-your_anthropic_key}
+      EMAIL_HOST: ${EMAIL_HOST:-smtp.gmail.com}
+      EMAIL_PORT: ${EMAIL_PORT:-587}
+      EMAIL_USER: ${EMAIL_USER:-your_email}
+      EMAIL_PASS: ${EMAIL_PASS:-your_password}
+      FRONTEND_URL: http://localhost:3000
+    ports:
+      - "5000:5000"
+    depends_on:
+      mysql:
+        condition: service_healthy
+    networks:
+      - mindwell_network
+    volumes:
+      - ./backend/uploads:/app/uploads
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      args:
+        REACT_APP_API_URL: http://localhost:5000/api
+    container_name: mindwell_frontend
+    restart: unless-stopped
+    ports:
+      - "3000:80"
+    depends_on:
+      - backend
+    networks:
+      - mindwell_network
+
+volumes:
+  mysql_data:
+
+networks:
+  mindwell_network:
+    driver: bridge

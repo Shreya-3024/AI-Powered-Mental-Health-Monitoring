@@ -1,0 +1,11 @@
+const router = require('express').Router();
+const ctrl = require('../controllers/admin.controller');
+const { authenticate, authorize } = require('../middleware/auth.middleware');
+router.use(authenticate, authorize('admin'));
+router.get('/dashboard', ctrl.getDashboardStats);
+router.get('/users', ctrl.getAllUsers);
+router.patch('/users/:id/status', ctrl.toggleUserStatus);
+router.delete('/users/:id', ctrl.deleteUser);
+router.get('/logs', ctrl.getSystemLogs);
+router.post('/recommendations', ctrl.manageRecommendation);
+module.exports = router;
